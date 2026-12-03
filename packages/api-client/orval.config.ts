@@ -20,8 +20,6 @@ export default defineConfig({
           name: 'customFetch',
         },
         query: {
-          useQuery: true,
-          useMutation: true,
           useSuspenseQuery: true,
           signal: true,
         },

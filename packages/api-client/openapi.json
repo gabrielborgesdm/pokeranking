@@ -2050,7 +2050,8 @@
             "type": "string",
             "enum": [
               "admin",
-              "member"
+              "member",
+              "moderator"
             ],
             "example": "member"
           },
@@ -2501,7 +2502,8 @@
             "type": "string",
             "enum": [
               "admin",
-              "member"
+              "member",
+              "moderator"
             ],
             "example": "member"
           },
