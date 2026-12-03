@@ -343,7 +343,9 @@
                 "rankedPokemonCount",
                 "createdAt"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "rankedPokemonCount",
+              "example": "rankedPokemonCount"
             }
           },
           {
@@ -356,7 +358,9 @@
                 "asc",
                 "desc"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "desc",
+              "example": "desc"
             }
           },
           {
@@ -681,7 +685,9 @@
                 "name",
                 "createdAt"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "name",
+              "example": "name"
             }
           },
           {
@@ -694,7 +700,9 @@
                 "asc",
                 "desc"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "asc",
+              "example": "asc"
             }
           },
           {
@@ -736,7 +744,11 @@
                   "steel",
                   "water"
                 ]
-              }
+              },
+              "example": [
+                "Electric",
+                "Fire"
+              ]
             }
           }
         ],
@@ -1119,7 +1131,9 @@
                 "createdAt",
                 "pokemonCount"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "pokemonCount",
+              "example": "pokemonCount"
             }
           },
           {
@@ -1132,7 +1146,9 @@
                 "asc",
                 "desc"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "desc",
+              "example": "desc"
             }
           },
           {
@@ -1549,7 +1565,9 @@
                 "createdAt",
                 "favoriteCount"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "createdAt",
+              "example": "createdAt"
             }
           },
           {
@@ -1562,7 +1580,9 @@
                 "asc",
                 "desc"
               ],
-              "type": "string"
+              "type": "string",
+              "default": "desc",
+              "example": "desc"
             }
           },
           {

@@ -19,7 +19,7 @@ import { CreateSupportMessageDto } from './dto/create-support-message.dto';
 import { SupportMessageResponseDto } from './dto/support-message-response.dto';
 import { toDto } from '../common/utils/transform.util';
 import type { AuthenticatedRequest } from '../common/interfaces/authenticated-request.interface';
-import { RateLimit } from 'src/common/decorators/rate-limit.decorator';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
 
 @ApiTags('support')
 @ApiBearerAuth('JWT-auth')

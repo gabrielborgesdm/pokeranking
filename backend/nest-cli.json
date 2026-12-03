@@ -16,17 +16,17 @@
     "assets": [
       {
         "include": "**/*.hbs",
-        "outDir": "dist/src",
+        "outDir": "dist",
         "watchAssets": true
       },
       {
         "include": "i18n/en/*.json",
-        "outDir": "dist/src",
+        "outDir": "dist",
         "watchAssets": true
       },
       {
         "include": "i18n/pt-BR/*.json",
-        "outDir": "dist/src",
+        "outDir": "dist",
         "watchAssets": true
       }
     ],
