@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,8 +18,6 @@ import { translateApiError } from "@/lib/translate-api-error";
 import { useSession } from "next-auth/react";
 import { useCurrentUser } from "@/features/users/hooks/use-current-user";
 import { routes } from "@/lib/routes";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createSupportFormSchema(t: TFunction) {
   return z.object({

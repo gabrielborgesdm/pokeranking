@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,8 +9,6 @@ import { useTranslation } from "react-i18next";
 import { useAuthControllerForgotPassword, isApiError } from "@pokeranking/api-client";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { translateApiError } from "@/lib/translate-api-error";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createForgotPasswordSchema(t: TFunction) {
   return z.object({

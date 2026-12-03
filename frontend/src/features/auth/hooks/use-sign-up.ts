@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -10,8 +11,6 @@ import { useAuthControllerRegister, isApiError } from "@pokeranking/api-client";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { translateApiError } from "@/lib/translate-api-error";
 import { routes } from "@/lib/routes";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createSignUpSchema(t: TFunction) {
   return z

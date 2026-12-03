@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -22,8 +23,6 @@ import {
   getAllowedImageDomains,
 } from "@/lib/image-utils";
 import { translateApiError } from "@/lib/translate-api-error";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createPokemonFormSchema(t: TFunction) {
   return z.object({

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -16,8 +17,6 @@ import {
 } from "@pokeranking/api-client";
 import { translateApiError } from "@/lib/translate-api-error";
 import { routes } from "@/lib/routes";
-
-type TFunction = (key: string, options?: Record<string, unknown>) => string;
 
 function createAccountSchema(t: TFunction) {
   return z

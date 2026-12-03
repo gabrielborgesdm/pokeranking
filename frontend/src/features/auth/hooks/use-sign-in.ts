@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -9,8 +10,6 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { routes } from "@/lib/routes";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createSignInSchema(t: TFunction) {
   return z.object({

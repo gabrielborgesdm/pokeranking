@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -22,8 +23,6 @@ import { THEME_IDS, DEFAULT_THEME_ID } from "@pokeranking/shared";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { routes } from "@/lib/routes";
 import { translateApiError } from "@/lib/translate-api-error";
-
-type TFunction = (key: string, options?: any) => string;
 
 function createRankingFormSchema(t: TFunction) {
   return z.object({
