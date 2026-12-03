@@ -15,5 +15,15 @@
     "api:generate": "npm run generate -w @pokeranking/api-client",
     "api:build": "npm run build -w @pokeranking/api-client",
     "api:full": "npm run api:export && npm run api:build"
+  },
+  "allowScripts": {
+    "bcrypt": true,
+    "esbuild": true,
+    "fsevents": true,
+    "@parcel/watcher": true,
+    "mongodb-memory-server": true,
+    "@sentry/cli": true,
+    "@sentry/node-cpu-profiler": true,
+    "@scarf/scarf": false
   }
 }

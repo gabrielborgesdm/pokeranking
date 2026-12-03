@@ -27,8 +27,8 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "rimraf": "^6.0.0",
+    "@types/node": "^24.0.0",
+    "rimraf": "^6.1.4",
     "tsup": "^8.3.0",
     "typescript": "^5.7.0"
   },
