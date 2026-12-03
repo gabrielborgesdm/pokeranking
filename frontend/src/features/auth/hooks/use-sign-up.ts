@@ -16,7 +16,7 @@ type TFunction = (key: string, options?: any) => string;
 function createSignUpSchema(t: TFunction) {
   return z
     .object({
-      email: z.string().email(t("validation.invalidEmail")),
+      email: z.email(t("validation.invalidEmail")),
       username: z
         .string()
         .min(3, t("validation.minLength", { min: 3 }))

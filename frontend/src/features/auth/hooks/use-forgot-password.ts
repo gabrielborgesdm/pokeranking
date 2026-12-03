@@ -13,7 +13,7 @@ type TFunction = (key: string, options?: any) => string;
 
 function createForgotPasswordSchema(t: TFunction) {
   return z.object({
-    email: z.string().email(t("validation.invalidEmail")),
+    email: z.email(t("validation.invalidEmail")),
   });
 }
 

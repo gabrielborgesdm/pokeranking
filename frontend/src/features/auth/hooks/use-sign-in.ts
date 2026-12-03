@@ -14,7 +14,7 @@ type TFunction = (key: string, options?: any) => string;
 
 function createSignInSchema(t: TFunction) {
   return z.object({
-    email: z.string().email(t("validation.invalidEmail")),
+    email: z.email(t("validation.invalidEmail")),
     password: z.string().min(6, t("validation.minLength", { min: 6 })),
   });
 }

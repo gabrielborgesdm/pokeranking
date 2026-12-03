@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Server-side config (includes secrets)
 const serverConfigSchema = z.object({
-  apiUrl: z.string().url(),
+  apiUrl: z.url(),
   nextAuthSecret: z.string().min(1),
 });
 
@@ -27,8 +27,8 @@ export function getServerConfig(): ServerConfig {
 
 // Client-side config (only NEXT_PUBLIC_ vars)
 const clientConfigSchema = z.object({
-  apiUrl: z.string().url(),
-  githubUrl: z.string().url().optional(),
+  apiUrl: z.url(),
+  githubUrl: z.url().optional(),
   pixCode: z.string().optional(),
   allowedImageDomains: z.array(z.string()),
 });

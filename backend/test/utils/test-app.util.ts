@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { I18nModule, AcceptLanguageResolver, QueryResolver } from 'nestjs-i18n';
+import * as os from 'os';
 import { join } from 'path';
 import { AuthModule } from '../../src/auth/auth.module';
 import { UsersModule } from '../../src/users/users.module';
@@ -34,6 +35,10 @@ export async function createTestApp(): Promise<INestApplication> {
       MongooseModule.forRoot(process.env.MONGODB_TEST_URI || '', {
         retryAttempts: 3,
         retryDelay: 500,
+        // mongodb driver >= 7.9 loads its `os` adapter with a dynamic
+        // import('os'), which Jest's CommonJS runtime rejects. Without this the
+        // handshake is sent without client metadata and mongod refuses it.
+        runtimeAdapters: { os: os },
       }),
       // Common module (global)
       CommonModule,
