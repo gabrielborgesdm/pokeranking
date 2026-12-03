@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 
-interface SentryUser {
+interface SentryUser extends Sentry.User {
   id: string;
   email?: string;
   username?: string;

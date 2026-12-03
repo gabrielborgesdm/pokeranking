@@ -20,7 +20,9 @@ if (dsn) {
       Sentry.consoleLoggingIntegration({ levels: ['log', 'warn', 'error'] }),
     ],
     tracesSampleRate: environment === 'production' ? 0.1 : 1.0,
-    profilesSampleRate: environment === 'production' ? 0.1 : 1.0,
-    enableLogs: true,
+    // Sentry 11: profiling is sampled per session; 'trace' profiles whenever a
+    // sampled root span exists (the previous profilesSampleRate behavior).
+    profileSessionSampleRate: environment === 'production' ? 0.1 : 1.0,
+    profileLifecycle: 'trace',
   });
 }
