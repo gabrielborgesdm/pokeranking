@@ -5,6 +5,7 @@ import { createContext, useContext, useState, useCallback, useRef, useEffect } f
 import { createPortal } from "react-dom"
 import { ChevronRightIcon } from "lucide-react"
 
+import { useMounted } from "@/hooks/use-mounted"
 import { cn } from "@/lib/utils"
 
 // Context for dropdown state
@@ -140,12 +141,8 @@ function DropdownMenuContent({
   const { open, setOpen, triggerRef } = useDropdown()
   const contentRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ top: 0, left: 0 })
-  const [mounted, setMounted] = useState(false)
-
-  // Handle SSR
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  // False during SSR/hydration, where there is no document.body to portal into
+  const mounted = useMounted()
 
   // Calculate position based on trigger element
   useEffect(() => {
@@ -436,21 +433,22 @@ function DropdownMenuSubTrigger({
 }: DropdownMenuSubTriggerProps) {
   const subMenu = useSubMenu()
   if (!subMenu) return null
+  const { open, setOpen, triggerRef } = subMenu
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    subMenu.setOpen(!subMenu.open)
+    setOpen(!open)
   }
 
   return (
     <div
-      ref={subMenu.triggerRef}
+      ref={triggerRef}
       data-slot="dropdown-menu-sub-trigger"
-      data-state={subMenu.open ? "open" : "closed"}
+      data-state={open ? "open" : "closed"}
       role="menuitem"
       aria-haspopup="menu"
-      aria-expanded={subMenu.open}
+      aria-expanded={open}
       className={cn(
         "relative flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none select-none transition-colors",
         "hover:bg-accent hover:text-accent-foreground",
@@ -477,11 +475,7 @@ function DropdownMenuSubContent({
   const { setOpen: setMainMenuOpen } = useDropdown()
   const contentRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ top: 0, left: 0 })
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = useMounted()
 
   // Calculate position based on sub-trigger element
   useEffect(() => {
