@@ -1,4 +1,4 @@
-import { plainToInstance } from 'class-transformer';
+import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsEnum,
   IsNumber,
@@ -9,6 +9,22 @@ import {
   IsEmail,
 } from 'class-validator';
 import type { StringValue } from 'ms';
+
+/**
+ * Env vars are strings, and implicit conversion turns any non-empty string
+ * (including "false") into `true`. Parse the raw value explicitly instead.
+ */
+const ToBoolean = () =>
+  Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+    const raw = obj[key];
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') {
+      const normalized = raw.trim().toLowerCase();
+      if (['true', '1', 'yes'].includes(normalized)) return true;
+      if (['false', '0', 'no', ''].includes(normalized)) return false;
+    }
+    return raw;
+  });
 
 enum Environment {
   Development = 'development',
@@ -45,6 +61,7 @@ class EnvironmentVariables {
   @IsOptional()
   ALLOWED_IMAGE_DOMAINS?: string;
 
+  @ToBoolean()
   @IsBoolean()
   @IsOptional()
   EMAIL_VERIFICATION_REQUIRED?: boolean;
@@ -112,6 +129,7 @@ class EnvironmentVariables {
   @IsOptional()
   SMTP_FROM_2?: string;
 
+  @ToBoolean()
   @IsBoolean()
   @IsOptional()
   CACHE_DISABLED?: boolean;
@@ -187,7 +205,7 @@ class EnvironmentVariables {
 
 export function validate(config: Record<string, unknown>) {
   const defaultValues = {
-    ALLOWED_IMAGE_DOMAINS: 'res.cloudinary.com,ik.imagekit.io',
+    ALLOWED_IMAGE_DOMAINS: 'ik.imagekit.io',
     CACHE_DISABLED: false,
     CORS_ORIGIN: 'http://localhost:3000',
     PORT: 8000,

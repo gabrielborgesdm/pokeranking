@@ -101,7 +101,6 @@ export async function seedRankings(
       pokemon: (r.pokemon || []).map((id) =>
         typeof id === 'string' ? new Types.ObjectId(id) : id,
       ),
-      zones: r.zones || [],
       likedBy: [],
       likesCount: 0,
       createdAt: timestamp,

@@ -109,7 +109,7 @@ describe('Auth (e2e)', () => {
         .expect(409);
     });
 
-    it('should resend verification email and return 409 when inactive user with same email exists', async () => {
+    it('should replace an inactive user with the same email and send a new verification email', async () => {
       const connection = app.get('DatabaseConnection');
       const usersCollection = connection.collection('users');
       const hashedPassword = await hashPassword('password123');
@@ -134,21 +134,30 @@ describe('Auth (e2e)', () => {
           username: 'different_username',
           password: 'password123',
         })
-        .expect(409);
+        .expect(201);
 
-      expect(response.body.message).toContain(
-        'verification email has been sent',
-      );
+      expect(response.body.user.email).toBe('inactive@test.com');
+      expect(response.body.user.username).toBe('different_username');
 
-      // Verify the verification code was updated
+      // The stale inactive record is deleted and replaced by the new one
+      expect(
+        await usersCollection.findOne({ username: 'inactiveuser' }),
+      ).toBeNull();
+      expect(
+        await usersCollection.countDocuments({ email: 'inactive@test.com' }),
+      ).toBe(1);
+
+      // The replacement is still unverified, with a fresh verification code
       const user = await usersCollection.findOne({
         email: 'inactive@test.com',
       });
+      expect(user.username).toBe('different_username');
+      expect(user.isActive).toBe(false);
       expect(user.emailVerificationCode).toBeDefined();
       expect(user.emailVerificationCode).not.toBe(oldCode);
     });
 
-    it('should resend verification email and return 409 when inactive user with same username exists', async () => {
+    it('should replace an inactive user with the same username and send a new verification email', async () => {
       const connection = app.get('DatabaseConnection');
       const usersCollection = connection.collection('users');
       const hashedPassword = await hashPassword('password123');
@@ -173,14 +182,23 @@ describe('Auth (e2e)', () => {
           username: 'inactiveuser2',
           password: 'password123',
         })
-        .expect(409);
+        .expect(201);
 
-      expect(response.body.message).toContain(
-        'verification email has been sent',
-      );
+      expect(response.body.user.email).toBe('different@test.com');
+      expect(response.body.user.username).toBe('inactiveuser2');
 
-      // Verify the verification code was updated
+      // The stale inactive record is deleted and replaced by the new one
+      expect(
+        await usersCollection.findOne({ email: 'inactive2@test.com' }),
+      ).toBeNull();
+      expect(
+        await usersCollection.countDocuments({ username: 'inactiveuser2' }),
+      ).toBe(1);
+
+      // The replacement is still unverified, with a fresh verification code
       const user = await usersCollection.findOne({ username: 'inactiveuser2' });
+      expect(user.email).toBe('different@test.com');
+      expect(user.isActive).toBe(false);
       expect(user.emailVerificationCode).toBeDefined();
       expect(user.emailVerificationCode).not.toBe(oldCode);
     });

@@ -199,6 +199,7 @@ describe('Support (e2e)', () => {
         REGULAR_USER.username,
         REGULAR_USER.email.toLowerCase(),
         testMessage,
+        undefined, // lang: no Accept-Language header sent
       );
     });
 

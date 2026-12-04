@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = () => () => {};
 
 /**
- * Returns true only after the component has mounted on the client.
+ * Returns true only after the component has hydrated on the client.
  * Use this to prevent hydration mismatches when accessing browser-only APIs.
+ *
+ * Built on useSyncExternalStore: the server (and the hydration pass) render
+ * `false`, then React re-renders with `true` on the client, without a
+ * setState-in-effect.
  *
  * @example
  * ```tsx
@@ -13,11 +19,9 @@ import { useEffect, useState } from "react";
  * ```
  */
 export function useMounted() {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  return mounted;
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
 }

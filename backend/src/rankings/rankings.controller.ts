@@ -35,6 +35,8 @@ import { PaginatedRankingsResponseDto } from './dto/paginated-rankings-response.
 import { LikeResponseDto } from './dto/like-response.dto';
 import { toDto } from '../common/utils/transform.util';
 import { Public } from '../common/decorators/public.decorator';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
+import { TK } from '../i18n/constants/translation-keys';
 import type { AuthenticatedRequest } from '../common/interfaces/authenticated-request.interface';
 
 @ApiTags('rankings')
@@ -101,7 +103,10 @@ export class RankingsController {
     type: RankingResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Ranking not found' })
-  async findOne(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+  async findOne(
+    @Param('id', new ParseObjectIdPipe(TK.RANKINGS.NOT_FOUND)) id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
     const ranking = await this.rankingsService.findOne(id);
     return toDto(RankingResponseDto, ranking, {
       userId: req.user?._id?.toString(),
@@ -124,7 +129,7 @@ export class RankingsController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Ranking not found' })
   async toggleLike(
-    @Param('id') id: string,
+    @Param('id', new ParseObjectIdPipe(TK.RANKINGS.NOT_FOUND)) id: string,
     @Request() req: AuthenticatedRequest,
   ): Promise<LikeResponseDto> {
     return this.rankingsService.toggleLike(id, req.user._id);
@@ -178,7 +183,7 @@ export class RankingsController {
     description: 'Conflict - Ranking with this title already exists for user',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', new ParseObjectIdPipe(TK.RANKINGS.NOT_FOUND)) id: string,
     @Body() updateRankingDto: UpdateRankingDto,
     @Request() req: AuthenticatedRequest,
   ) {
@@ -202,7 +207,10 @@ export class RankingsController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Owner only' })
   @ApiResponse({ status: 404, description: 'Ranking not found' })
-  async remove(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+  async remove(
+    @Param('id', new ParseObjectIdPipe(TK.RANKINGS.NOT_FOUND)) id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
     await this.rankingsService.remove(id, req.user._id);
   }
 }

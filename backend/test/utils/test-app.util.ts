@@ -18,6 +18,7 @@ import { SentryModule } from '../../src/sentry/sentry.module';
 import { JwtAuthGuard } from '../../src/common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../src/common/guards/roles.guard';
 import { I18nExceptionFilter } from '../../src/i18n/filters/i18n-exception.filter';
+import { validate } from '../../src/config/environment.validation';
 
 /**
  * Creates a NestJS test application with test database configuration
@@ -29,7 +30,10 @@ export async function createTestApp(): Promise<INestApplication> {
       // Global configuration module with test environment
       ConfigModule.forRoot({
         isGlobal: true,
-        ignoreEnvFile: false,
+        // Don't let a developer's backend/.env leak into tests
+        ignoreEnvFile: true,
+        // Same validation/coercion as production (e.g. CACHE_DISABLED='false' -> false)
+        validate,
       }),
       // MongoDB connection using test database URI
       MongooseModule.forRoot(process.env.MONGODB_TEST_URI || '', {

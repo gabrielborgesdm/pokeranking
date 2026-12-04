@@ -3,17 +3,14 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback } from "react";
 import { useAnalytics } from "@/hooks/use-analytics";
+import { useMounted } from "@/hooks/use-mounted";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const { trackThemeToggle } = useAnalytics();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleToggle = useCallback(() => {
     const newTheme = theme === "dark" ? "light" : "dark";

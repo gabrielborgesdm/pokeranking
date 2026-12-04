@@ -14,6 +14,9 @@ import { seedUsers, seedPokemon, seedRankings } from '../helpers/seed.helper';
 import { loginUser } from '../helpers/auth.helper';
 import { getInMemoryRedis } from '../mocks/in-memory-redis';
 
+// CacheService prefixes every key with NODE_ENV (see getFormattedCacheKey)
+const USERS_LIST_CACHE_KEY = `${process.env.NODE_ENV} users:list:default`;
+
 describe('Users (e2e)', () => {
   let app: INestApplication;
 
@@ -483,7 +486,7 @@ describe('Users (e2e)', () => {
 
       // Check that cache was populated
       const redis = getInMemoryRedis();
-      const cached = await redis.get('users:list:default');
+      const cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).not.toBeNull();
       expect(cached).toHaveProperty('users');
       expect(cached).toHaveProperty('total');
@@ -543,7 +546,7 @@ describe('Users (e2e)', () => {
 
       // Check that default cache key was not populated
       const redis = getInMemoryRedis();
-      const cached = await redis.get('users:list:default');
+      const cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).toBeNull();
     });
 
@@ -562,7 +565,7 @@ describe('Users (e2e)', () => {
         .expect(200);
 
       const redis = getInMemoryRedis();
-      const cached = await redis.get('users:list:default');
+      const cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).toBeNull();
     });
 
@@ -581,7 +584,7 @@ describe('Users (e2e)', () => {
         .expect(200);
 
       const redis = getInMemoryRedis();
-      const cached = await redis.get('users:list:default');
+      const cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).toBeNull();
     });
 
@@ -602,7 +605,7 @@ describe('Users (e2e)', () => {
 
       // Verify cache is populated
       const redis = getInMemoryRedis();
-      let cached = await redis.get('users:list:default');
+      let cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).not.toBeNull();
 
       // Create a ranking (should invalidate cache)
@@ -616,7 +619,7 @@ describe('Users (e2e)', () => {
         .expect(201);
 
       // Cache should be invalidated
-      cached = await redis.get('users:list:default');
+      cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).toBeNull();
     });
   });

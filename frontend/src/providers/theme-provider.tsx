@@ -5,11 +5,10 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
+import { useMounted } from "@/hooks/use-mounted";
 import { Moon, Sun, type LucideIcon } from "lucide-react";
 
 interface ThemeContextValue {
@@ -25,11 +24,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function ThemeContextProvider({ children }: { children: ReactNode }) {
   const { theme, setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   const isDark = mounted && resolvedTheme === "dark";
   const ThemeIcon = isDark ? Sun : Moon;

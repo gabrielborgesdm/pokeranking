@@ -1,14 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DEFAULT_ZONES } from '@pokeranking/shared';
 import { createTestApp } from '../utils/test-app.util';
 import { clearDatabase } from '../utils/test-db.util';
 import { ADMIN_USER, REGULAR_USER } from '../fixtures/user.fixture';
 import { PIKACHU, CHARIZARD, BULBASAUR } from '../fixtures/pokemon.fixture';
-import {
-  GEN1_RANKING,
-  COMPETITIVE_RANKING,
-  createRankingData,
-} from '../fixtures/ranking.fixture';
+import { createRankingData } from '../fixtures/ranking.fixture';
 import { seedUsers, seedPokemon, seedRankings } from '../helpers/seed.helper';
 import { loginUser } from '../helpers/auth.helper';
 
@@ -46,10 +43,11 @@ describe('Rankings (e2e)', () => {
       expect(response.body.title).toBe('My Test Ranking');
       expect(response.body).toHaveProperty('_id');
       expect(response.body.pokemon).toEqual([]);
-      expect(response.body.zones).toEqual([]);
+      // Zones are not stored: the response always carries the shared defaults
+      expect(response.body.zones).toEqual(DEFAULT_ZONES);
     });
 
-    it('should create ranking with pokemon and zones', async () => {
+    it('should create ranking with pokemon', async () => {
       await seedUsers(app, [REGULAR_USER]);
       const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD, BULBASAUR]);
       const token = await loginUser(app, {
@@ -60,10 +58,6 @@ describe('Rankings (e2e)', () => {
       const rankingData = createRankingData({
         title: 'Gen 1 Favorites',
         pokemon: pokemon.map((p) => p._id.toString()),
-        zones: [
-          { name: 'S-Tier', interval: [1, 2], color: '#FF5733' },
-          { name: 'A-Tier', interval: [3, 3], color: '#FFC300' },
-        ],
       });
 
       const response = await request(app.getHttpServer())
@@ -74,29 +68,28 @@ describe('Rankings (e2e)', () => {
 
       expect(response.body.title).toBe('Gen 1 Favorites');
       expect(response.body.pokemon).toHaveLength(3);
-      expect(response.body.zones).toHaveLength(2);
+      expect(response.body.zones).toEqual(DEFAULT_ZONES);
     });
 
-    it('should reject overlapping zone intervals', async () => {
+    it('should reject custom zones (zones are fixed defaults)', async () => {
       await seedUsers(app, [REGULAR_USER]);
       const token = await loginUser(app, {
         identifier: REGULAR_USER.username,
         password: REGULAR_USER.password,
       });
 
-      const rankingData = createRankingData({
-        title: 'Invalid Zones',
-        zones: [
-          { name: 'S-Tier', interval: [1, 5], color: '#FF5733' },
-          { name: 'A-Tier', interval: [5, 10], color: '#FFC300' }, // Overlaps at 5
-        ],
-      });
-
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .post('/rankings')
         .set('Authorization', `Bearer ${token}`)
-        .send(rankingData)
+        .send({
+          title: 'Custom Zones',
+          zones: [{ name: 'S-Tier', interval: [1, 5], color: '#FF5733' }],
+        })
         .expect(400);
+
+      expect(response.body.message).toContain(
+        'property zones should not exist',
+      );
     });
 
     it('should auto-generate unique title with (2) suffix for same user', async () => {
@@ -193,53 +186,6 @@ describe('Rankings (e2e)', () => {
       await request(app.getHttpServer())
         .post('/rankings')
         .set('Authorization', `Bearer ${user2Token}`)
-        .send(rankingData)
-        .expect(201);
-    });
-
-    it('should allow zone max interval > pokemon count', async () => {
-      await seedUsers(app, [REGULAR_USER]);
-      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]); // Only 2 pokemon
-      const token = await loginUser(app, {
-        identifier: REGULAR_USER.username,
-        password: REGULAR_USER.password,
-      });
-
-      const rankingData = createRankingData({
-        title: 'Zone Beyond Pokemon Count',
-        pokemon: pokemon.map((p) => p._id.toString()),
-        zones: [
-          { name: 'S-Tier', interval: [1, 10], color: '#FF5733' }, // Max 10 > pokemon count 2
-        ],
-      });
-
-      await request(app.getHttpServer())
-        .post('/rankings')
-        .set('Authorization', `Bearer ${token}`)
-        .send(rankingData)
-        .expect(201);
-    });
-
-    it('should allow null end value for unbounded last zone', async () => {
-      await seedUsers(app, [REGULAR_USER]);
-      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
-      const token = await loginUser(app, {
-        identifier: REGULAR_USER.username,
-        password: REGULAR_USER.password,
-      });
-
-      const rankingData = createRankingData({
-        title: 'Unbounded Zone',
-        pokemon: pokemon.map((p) => p._id.toString()),
-        zones: [
-          { name: 'S-Tier', interval: [1, 5], color: '#FF5733' },
-          { name: 'Rest', interval: [6, null], color: '#AAAAAA' }, // Unbounded last zone
-        ],
-      });
-
-      await request(app.getHttpServer())
-        .post('/rankings')
-        .set('Authorization', `Bearer ${token}`)
         .send(rankingData)
         .expect(201);
     });
@@ -343,16 +289,11 @@ describe('Rankings (e2e)', () => {
         .expect(403);
     });
 
-    it('should allow zone max interval > pokemon count on update', async () => {
+    it('should reject custom zones on update (zones are fixed defaults)', async () => {
       const users = await seedUsers(app, [REGULAR_USER]);
-      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
       const rankings = await seedRankings(
         app,
-        [
-          createRankingData({
-            pokemon: pokemon.map((p) => p._id.toString()),
-          }),
-        ],
+        [createRankingData({ title: 'Zoneless' })],
         users[0]._id.toString(),
       );
       const token = await loginUser(app, {
@@ -364,9 +305,9 @@ describe('Rankings (e2e)', () => {
         .patch(`/rankings/${rankings[0]._id.toString()}`)
         .set('Authorization', `Bearer ${token}`)
         .send({
-          zones: [{ name: 'S-Tier', interval: [1, 10], color: '#FF5733' }], // 10 > 2 pokemon - now allowed
+          zones: [{ name: 'S-Tier', interval: [1, 10], color: '#FF5733' }],
         })
-        .expect(200);
+        .expect(400);
     });
 
     it('should return 404 when ranking not found', async () => {
@@ -465,6 +406,15 @@ describe('Rankings (e2e)', () => {
       rankingId = response.body._id;
     });
 
+    it('should return 404 (not 500) for a malformed ranking id', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/rankings/undefined')
+        .expect(404);
+
+      expect(response.body.key).toBe('rankings.notFound');
+      expect(response.body.args).toEqual({ id: 'undefined' });
+    });
+
     it('should return ranking by id without authentication (public)', async () => {
       const response = await request(app.getHttpServer())
         .get(`/rankings/${rankingId}`)
@@ -476,9 +426,7 @@ describe('Rankings (e2e)', () => {
 
     it('should return 404 when ranking not found', async () => {
       const fakeId = '507f1f77bcf86cd799439011';
-      await request(app.getHttpServer())
-        .get(`/rankings/${fakeId}`)
-        .expect(404);
+      await request(app.getHttpServer()).get(`/rankings/${fakeId}`).expect(404);
     });
 
     it('should return ranking with populated pokemon', async () => {
@@ -504,28 +452,23 @@ describe('Rankings (e2e)', () => {
       await clearDatabase(app);
     });
 
-    it('should include full rankings with populated pokemon', async () => {
+    it('should include full rankings with populated pokemon for public viewers', async () => {
       const users = await seedUsers(app, [REGULAR_USER]);
       const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
-      const rankings = await seedRankings(
+      await seedRankings(
         app,
         [
           createRankingData({
             title: 'My Ranking',
             pokemon: pokemon.map((p) => p._id.toString()),
-            zones: [{ name: 'S-Tier', interval: [1, 2], color: '#FF5733' }],
           }),
         ],
         users[0]._id.toString(),
       );
-      const token = await loginUser(app, {
-        identifier: REGULAR_USER.username,
-        password: REGULAR_USER.password,
-      });
 
+      // No token: viewing someone else's profile returns PublicUserResponseDto
       const response = await request(app.getHttpServer())
         .get(`/users/${users[0]._id.toString()}`)
-        .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
       expect(response.body.rankings).toHaveLength(1);
@@ -533,7 +476,8 @@ describe('Rankings (e2e)', () => {
       expect(response.body.rankings[0].pokemon).toHaveLength(2);
       expect(response.body.rankings[0].pokemon[0]).toHaveProperty('name');
       expect(response.body.rankings[0].pokemon[0]).toHaveProperty('image');
-      expect(response.body.rankings[0].zones).toHaveLength(1);
+      expect(response.body.rankings[0].zones).toEqual(DEFAULT_ZONES);
+      expect(response.body).not.toHaveProperty('email');
     });
   });
 
@@ -817,7 +761,7 @@ describe('Rankings (e2e)', () => {
       expect(response.body.data[0].likesCount).toBe(0);
     });
 
-    it('should include user info with only username in response', async () => {
+    it('should include only public user info in response', async () => {
       const users = await seedUsers(app, [REGULAR_USER]);
       const pokemon = await seedPokemon(app, [PIKACHU]);
       await seedRankings(
@@ -836,10 +780,10 @@ describe('Rankings (e2e)', () => {
 
       expect(response.body.data[0].user).toHaveProperty('username');
       expect(response.body.data[0].user.username).toBe(REGULAR_USER.username);
-      // Should not include other user fields
-      expect(response.body.data[0].user).not.toHaveProperty('_id');
-      expect(response.body.data[0].user).not.toHaveProperty('profilePic');
+      expect(response.body.data[0].user).toHaveProperty('_id');
+      // Should not leak private user fields
       expect(response.body.data[0].user).not.toHaveProperty('email');
+      expect(response.body.data[0].user).not.toHaveProperty('password');
     });
 
     it('should include ranking image from first pokemon', async () => {

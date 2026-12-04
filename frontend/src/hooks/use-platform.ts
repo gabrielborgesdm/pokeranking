@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = () => () => {};
+const getSnapshot = () => navigator.userAgent;
+const getServerSnapshot = () => "";
 
 export function usePlatform() {
-  const [isAndroid, setIsAndroid] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const ua = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  useEffect(() => {
-    const ua = navigator.userAgent;
-    setIsAndroid(/Android/i.test(ua));
-    setIsIOS(/iPad|iPhone|iPod/.test(ua));
-  }, []);
-
-  return { isAndroid, isIOS };
+  return {
+    isAndroid: /Android/i.test(ua),
+    isIOS: /iPad|iPhone|iPod/.test(ua),
+  };
 }

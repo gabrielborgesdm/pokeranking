@@ -210,11 +210,11 @@ describe('Pokemon (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: 'Test Pokemon',
-          image: 'https://res.cloudinary.com/pokemon/test.png',
+          image: 'https://ik.imagekit.io/pokemon/test.png',
         })
         .expect(201);
 
-      expect(response.body.image).toContain('res.cloudinary.com');
+      expect(response.body.image).toContain('ik.imagekit.io');
     });
 
     it('should accept hosted image from whitelisted domain (HTTP)', async () => {
@@ -228,11 +228,11 @@ describe('Pokemon (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: 'Test Pokemon',
-          image: 'http://res.cloudinary.com/pokemon/test.png',
+          image: 'http://ik.imagekit.io/pokemon/test.png',
         })
         .expect(201);
 
-      expect(response.body.image).toContain('res.cloudinary.com');
+      expect(response.body.image).toContain('ik.imagekit.io');
     });
 
     it('should reject hosted image from non-whitelisted domain', async () => {
@@ -262,13 +262,11 @@ describe('Pokemon (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: 'Test Pokemon',
-          image: 'https://res.cloudinary.com/pokemon/test',
+          image: 'https://ik.imagekit.io/pokemon/test',
         })
         .expect(201);
 
-      expect(response.body.image).toBe(
-        'https://res.cloudinary.com/pokemon/test',
-      );
+      expect(response.body.image).toBe('https://ik.imagekit.io/pokemon/test');
     });
   });
 
@@ -310,8 +308,14 @@ describe('Pokemon (e2e)', () => {
       expect(response.body[0]).toHaveProperty('_id');
     });
 
-    it('should return 401 when not authenticated', async () => {
-      await request(app.getHttpServer()).get('/pokemon').expect(401);
+    it('should be accessible without authentication (public endpoint)', async () => {
+      await seedPokemon(app, ALL_POKEMON);
+
+      const response = await request(app.getHttpServer())
+        .get('/pokemon')
+        .expect(200);
+
+      expect(response.body).toHaveLength(ALL_POKEMON.length);
     });
   });
 
@@ -470,7 +474,7 @@ describe('Pokemon (e2e)', () => {
       await seedPokemon(app, [PIKACHU, CHARIZARD, BULBASAUR]);
 
       const response = await request(app.getHttpServer())
-        .get('/pokemon/search?types=Electric')
+        .get('/pokemon/search?types=electric')
         .expect(200);
 
       expect(response.body.data).toHaveLength(1);
@@ -481,7 +485,7 @@ describe('Pokemon (e2e)', () => {
       await seedPokemon(app, [PIKACHU, CHARIZARD, BULBASAUR]);
 
       const response = await request(app.getHttpServer())
-        .get('/pokemon/search?types=Electric,Fire')
+        .get('/pokemon/search?types=electric,fire')
         .expect(200);
 
       expect(response.body.data).toHaveLength(2);
@@ -494,7 +498,7 @@ describe('Pokemon (e2e)', () => {
       await seedPokemon(app, [PIKACHU, CHARIZARD, BULBASAUR]);
 
       const response = await request(app.getHttpServer())
-        .get('/pokemon/search?types=Flying')
+        .get('/pokemon/search?types=flying')
         .expect(200);
 
       expect(response.body.data).toHaveLength(1);
@@ -508,12 +512,12 @@ describe('Pokemon (e2e)', () => {
         createPokemonData({
           name: 'Pichu',
           image: 'pichu.png',
-          types: ['Electric'],
+          types: ['electric'],
         }),
       ]);
 
       const response = await request(app.getHttpServer())
-        .get('/pokemon/search?name=pi&types=Electric')
+        .get('/pokemon/search?name=pi&types=electric')
         .expect(200);
 
       expect(response.body.data).toHaveLength(2);
@@ -550,7 +554,7 @@ describe('Pokemon (e2e)', () => {
         .expect(200);
 
       expect(response.body.data[0]).toHaveProperty('types');
-      expect(response.body.data[0].types).toEqual(['Fire', 'Flying']);
+      expect(response.body.data[0].types).toEqual(['fire', 'flying']);
     });
 
     it('should be accessible without authentication (public endpoint)', async () => {
@@ -748,7 +752,7 @@ describe('Pokemon (e2e)', () => {
 
       // Update to hosted image format
       const updateToHosted = {
-        image: 'https://res.cloudinary.com/pokemon/pikachu-new.png',
+        image: 'https://ik.imagekit.io/pokemon/pikachu-new.png',
       };
 
       const response1 = await request(app.getHttpServer())
@@ -1063,7 +1067,7 @@ describe('Pokemon (e2e)', () => {
             {
               name: 'Mewtwo',
               image: 'mewtwo.png',
-              types: ['Psychic'],
+              types: ['psychic'],
               pokedexNumber: 150,
               species: 'Genetic Pokémon',
               height: 2.0,
@@ -1084,7 +1088,7 @@ describe('Pokemon (e2e)', () => {
       expect(response.body.successCount).toBe(1);
       expect(response.body.results[0].pokemon).toMatchObject({
         name: 'Mewtwo',
-        types: ['Psychic'],
+        types: ['psychic'],
         pokedexNumber: 150,
         species: 'Genetic Pokémon',
         hp: 106,
