@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import {
   MouseSensor,
   TouchSensor,
@@ -34,13 +34,12 @@ export function useRankingEditing(
     () => new Set()
   );
 
-  // Capture initial IDs when pokemon is first loaded (empty -> populated)
-  // This only runs once when the fetched pokemon data arrives
-  useEffect(() => {
-    if (initialPokemonIds.size === 0 && pokemon.length > 0) {
-      setInitialPokemonIds(new Set(pokemon.map((p) => p._id)));
-    }
-  }, [pokemon, initialPokemonIds.size]);
+  // Capture initial IDs when pokemon is first loaded (empty -> populated).
+  // Done while rendering, so the very first populated render already knows
+  // which Pokemon are saved; it only fires once because the set is then non-empty.
+  if (initialPokemonIds.size === 0 && pokemon.length > 0) {
+    setInitialPokemonIds(new Set(pokemon.map((p) => p._id)));
+  }
 
   // DND sensors - use MouseSensor + TouchSensor instead of PointerSensor
   // PointerSensor has limitations with touch events and can't properly prevent scrolling

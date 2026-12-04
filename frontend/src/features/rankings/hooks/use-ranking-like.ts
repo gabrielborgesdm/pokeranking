@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import {
   useRankingsControllerToggleLike,
@@ -15,6 +15,11 @@ interface UseRankingLikeOptions {
   initialLikeCount?: number;
   /** Whether initially liked by current user */
   initialIsLiked?: boolean;
+}
+
+interface LikeState {
+  isLiked: boolean;
+  likeCount: number;
 }
 
 interface UseRankingLikeResult {
@@ -40,19 +45,26 @@ export function useRankingLike({
 }: UseRankingLikeOptions): UseRankingLikeResult {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
-  const [likeCount, setLikeCount] = useState(initialLikeCount);
-  const [isLiked, setIsLiked] = useState(initialIsLiked);
   const [isLoading, setIsLoading] = useState(false);
   const { trackRankingLike, trackRankingUnlike } = useAnalytics();
 
-  // Sync state when initial values change (e.g., when ranking data loads)
-  useEffect(() => {
-    setLikeCount(initialLikeCount);
-  }, [initialLikeCount]);
+  // Optimistic / server-confirmed values. `null` means "use the props", so new
+  // props (e.g. after a refetch) show up without any syncing effect.
+  const [override, setOverride] = useState<LikeState | null>(null);
+  const [lastProps, setLastProps] = useState({
+    initialLikeCount,
+    initialIsLiked,
+  });
+  if (
+    lastProps.initialLikeCount !== initialLikeCount ||
+    lastProps.initialIsLiked !== initialIsLiked
+  ) {
+    setLastProps({ initialLikeCount, initialIsLiked });
+    setOverride(null);
+  }
 
-  useEffect(() => {
-    setIsLiked(initialIsLiked);
-  }, [initialIsLiked]);
+  const likeCount = override?.likeCount ?? initialLikeCount;
+  const isLiked = override?.isLiked ?? initialIsLiked;
 
   const { mutateAsync: toggleLikeMutation } =
     useRankingsControllerToggleLike();
@@ -61,17 +73,21 @@ export function useRankingLike({
     if (!session?.accessToken || isLoading) return;
 
     // Optimistic update
-    const wasLiked = isLiked;
-    setIsLiked(!wasLiked);
-    setLikeCount((prev) => (wasLiked ? prev - 1 : prev + 1));
+    const previous: LikeState = { isLiked, likeCount };
+    setOverride({
+      isLiked: !previous.isLiked,
+      likeCount: previous.isLiked ? previous.likeCount - 1 : previous.likeCount + 1,
+    });
     setIsLoading(true);
 
     try {
       const response = await toggleLikeMutation({ id: rankingId });
       // Sync with server response
       if (response.status === 200) {
-        setIsLiked(response.data.isLiked);
-        setLikeCount(response.data.likesCount);
+        setOverride({
+          isLiked: response.data.isLiked,
+          likeCount: response.data.likesCount,
+        });
         // Track like/unlike based on final server state
         if (response.data.isLiked) {
           trackRankingLike(rankingId);
@@ -89,14 +105,14 @@ export function useRankingLike({
       });
     } catch (error) {
       // Revert on error
-      setIsLiked(wasLiked);
-      setLikeCount((prev) => (wasLiked ? prev + 1 : prev - 1));
+      setOverride(previous);
       console.error("Failed to toggle like:", error);
     } finally {
       setIsLoading(false);
     }
   }, [
     isLiked,
+    likeCount,
     rankingId,
     session?.accessToken,
     isLoading,
