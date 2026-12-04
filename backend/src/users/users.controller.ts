@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Request,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -25,10 +26,12 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UserQueryDto, USER_SORTABLE_FIELDS } from './dto/user-query.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { PublicUserResponseDto } from './dto/public-user-response.dto';
+import { PublicUserProfileResponseDto } from './dto/public-user-profile-response.dto';
 import { PaginatedUsersResponseDto } from './dto/paginated-users-response.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
+import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe';
 import { toDto } from '../common/utils/transform.util';
 import { TK } from '../i18n/constants/translation-keys';
 import type { AuthenticatedRequest } from '../common/interfaces/authenticated-request.interface';
@@ -74,23 +77,37 @@ export class UsersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'User retrieved successfully',
+    description:
+      'User retrieved successfully. Self and admins get the full profile; everyone else gets the public profile.',
     type: UserResponseDto,
   })
+  @ApiResponse({
+    status: 200,
+    description: 'Public profile (anyone other than the user or an admin)',
+    type: PublicUserProfileResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'User not found' })
-  async findOne(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
-    const user = await this.usersService.findOne(id);
+  async findOne(
+    @Param('id', new ParseObjectIdPipe(TK.USERS.NOT_FOUND)) id: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<UserResponseDto | PublicUserProfileResponseDto> {
+    const user = await this.usersService.findOneWithProfile(id);
 
-    // Admin or viewing self - return full UserResponseDto with email
     const isAdmin = req.user?.role === UserRole.Admin;
     const isSelf = req.user?._id === id;
 
+    // Unverified users are not publicly visible
+    if (!user.isActive && !isAdmin && !isSelf) {
+      throw new NotFoundException({ key: TK.USERS.NOT_FOUND, args: { id } });
+    }
+
+    // Admin or viewing self - same summary as /auth/profile, with email
     if (isAdmin || isSelf) {
       return toDto(UserResponseDto, user);
     }
 
-    // Viewing someone else or unauthenticated - return PublicUserResponseDto without email
-    return toDto(PublicUserResponseDto, user);
+    // Viewing someone else or unauthenticated - no private fields
+    return toDto(PublicUserProfileResponseDto, user);
   }
 
   @Patch(':id')
@@ -113,7 +130,7 @@ export class UsersController {
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   async update(
-    @Param('id') id: string,
+    @Param('id', new ParseObjectIdPipe(TK.USERS.NOT_FOUND)) id: string,
     @Body() updateUserDto: UpdateUserDto,
     @Request() req: AuthenticatedRequest,
   ) {
@@ -122,7 +139,8 @@ export class UsersController {
       throw new ForbiddenException({ key: TK.USERS.CANNOT_UPDATE_OTHERS });
     }
 
-    const user = await this.usersService.update(id, updateUserDto);
+    await this.usersService.update(id, updateUserDto);
+    const user = await this.usersService.findOneWithProfile(id);
     return toDto(UserResponseDto, user);
   }
 
@@ -139,7 +157,7 @@ export class UsersController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Admin role required' })
   @ApiResponse({ status: 404, description: 'User not found' })
-  remove(@Param('id') id: string) {
+  remove(@Param('id', new ParseObjectIdPipe(TK.USERS.NOT_FOUND)) id: string) {
     return this.usersService.remove(id);
   }
 }

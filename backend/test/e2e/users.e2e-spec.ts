@@ -10,9 +10,11 @@ import {
   createUserData,
 } from '../fixtures/user.fixture';
 import { PIKACHU, CHARIZARD, BULBASAUR } from '../fixtures/pokemon.fixture';
+import { createRankingData } from '../fixtures/ranking.fixture';
 import { seedUsers, seedPokemon, seedRankings } from '../helpers/seed.helper';
 import { loginUser } from '../helpers/auth.helper';
 import { getInMemoryRedis } from '../mocks/in-memory-redis';
+import { Logger } from '@nestjs/common';
 
 // CacheService prefixes every key with NODE_ENV (see getFormattedCacheKey)
 const USERS_LIST_CACHE_KEY = `${process.env.NODE_ENV} users:list:default`;
@@ -621,6 +623,291 @@ describe('Users (e2e)', () => {
       // Cache should be invalidated
       cached = await redis.get(USERS_LIST_CACHE_KEY);
       expect(cached).toBeNull();
+    });
+  });
+
+  describe('GET /users - cache invalidation on ranking changes', () => {
+    beforeEach(async () => {
+      await clearDatabase(app);
+    });
+
+    async function setup() {
+      await seedUsers(app, [REGULAR_USER]);
+      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD, BULBASAUR]);
+      const token = await loginUser(app, {
+        identifier: REGULAR_USER.username,
+        password: REGULAR_USER.password,
+      });
+      const created = await request(app.getHttpServer())
+        .post('/rankings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'My Ranking', pokemon: [pokemon[0]._id.toString()] })
+        .expect(201);
+      // Populate the cache after the create so only the next change can clear it
+      await request(app.getHttpServer()).get('/users').expect(200);
+      expect(await getInMemoryRedis().get(USERS_LIST_CACHE_KEY)).not.toBeNull();
+      return { pokemon, token, rankingId: created.body._id as string };
+    }
+
+    it('should invalidate the cache when an update changes the pokemon count', async () => {
+      const { pokemon, token, rankingId } = await setup();
+
+      await request(app.getHttpServer())
+        .patch(`/rankings/${rankingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ pokemon: pokemon.map((p) => p._id.toString()) })
+        .expect(200);
+
+      expect(await getInMemoryRedis().get(USERS_LIST_CACHE_KEY)).toBeNull();
+      const list = await request(app.getHttpServer()).get('/users').expect(200);
+      expect(list.body.data[0].rankedPokemonCount).toBe(3);
+    });
+
+    it('should invalidate the cache when a ranking is deleted', async () => {
+      const { token, rankingId } = await setup();
+
+      await request(app.getHttpServer())
+        .delete(`/rankings/${rankingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(204);
+
+      expect(await getInMemoryRedis().get(USERS_LIST_CACHE_KEY)).toBeNull();
+      const list = await request(app.getHttpServer()).get('/users').expect(200);
+      expect(list.body.data[0].rankedPokemonCount).toBe(0);
+    });
+
+    it('should keep the cache when the pokemon count does not change', async () => {
+      const { pokemon, token, rankingId } = await setup();
+
+      await request(app.getHttpServer())
+        .patch(`/rankings/${rankingId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'Renamed', pokemon: [pokemon[1]._id.toString()] })
+        .expect(200);
+
+      expect(await getInMemoryRedis().get(USERS_LIST_CACHE_KEY)).not.toBeNull();
+    });
+  });
+
+  describe('GET /users/:id', () => {
+    beforeEach(async () => {
+      await clearDatabase(app);
+    });
+
+    async function seedUserWithRanking(extra = {}) {
+      const users = await seedUsers(app, [
+        REGULAR_USER,
+        ANOTHER_USER,
+        ADMIN_USER,
+      ]);
+      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
+      await seedRankings(
+        app,
+        [
+          createRankingData({
+            title: 'My Ranking',
+            pokemon: pokemon.map((p) => p._id.toString()),
+            ...extra,
+          }),
+        ],
+        users[0]._id.toString(),
+      );
+      return { users, pokemon };
+    }
+
+    it('should return the same summary as /auth/profile to the user themselves', async () => {
+      const { users } = await seedUserWithRanking();
+      const token = await loginUser(app, {
+        identifier: REGULAR_USER.username,
+        password: REGULAR_USER.password,
+      });
+
+      const profile = await request(app.getHttpServer())
+        .get('/auth/profile')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      const response = await request(app.getHttpServer())
+        .get(`/users/${users[0]._id.toString()}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body).toEqual(profile.body);
+      expect(response.body.email).toBe(REGULAR_USER.email);
+      expect(response.body).toHaveProperty('likedRankings');
+      expect(response.body.rankings).toHaveLength(1);
+      expect(response.body.rankings[0]).toMatchObject({
+        title: 'My Ranking',
+        pokemonCount: 2,
+        image: PIKACHU.image,
+        user: { username: REGULAR_USER.username },
+      });
+      expect(response.body.rankings[0]).not.toHaveProperty('pokemon');
+    });
+
+    it('should return the full summary to an admin viewing another user', async () => {
+      const { users } = await seedUserWithRanking();
+      const token = await loginUser(app, {
+        identifier: ADMIN_USER.username,
+        password: ADMIN_USER.password,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get(`/users/${users[0]._id.toString()}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body.email).toBe(REGULAR_USER.email);
+      expect(response.body).toHaveProperty('likedRankings');
+      expect(response.body.rankings[0]).toMatchObject({
+        pokemonCount: 2,
+        image: PIKACHU.image,
+      });
+      expect(response.body.rankings[0]).not.toHaveProperty('pokemon');
+    });
+
+    it.each([
+      ['anonymous', null],
+      ['another user', ANOTHER_USER],
+    ])('should return a public summary to %s', async (_label, viewer) => {
+      const { users } = await seedUserWithRanking();
+      const req = request(app.getHttpServer()).get(
+        `/users/${users[0]._id.toString()}`,
+      );
+      if (viewer) {
+        const token = await loginUser(app, {
+          identifier: viewer.username,
+          password: viewer.password,
+        });
+        req.set('Authorization', `Bearer ${token}`);
+      }
+
+      const response = await req.expect(200);
+
+      expect(response.body).toMatchObject({
+        _id: users[0]._id.toString(),
+        username: REGULAR_USER.username,
+        rankedPokemonCount: 0,
+      });
+      expect(response.body.rankings).toHaveLength(1);
+      expect(response.body.rankings[0]).toMatchObject({
+        title: 'My Ranking',
+        pokemonCount: 2,
+        image: PIKACHU.image,
+      });
+      for (const key of ['email', 'role', 'isActive', 'likedRankings']) {
+        expect(response.body).not.toHaveProperty(key);
+      }
+      for (const key of ['pokemon', 'likedBy']) {
+        expect(response.body.rankings[0]).not.toHaveProperty(key);
+      }
+    });
+
+    describe('unverified users', () => {
+      const INACTIVE_USER = createUserData({
+        email: 'inactive@test.com',
+        username: 'inactive_user',
+        password: 'inactive123456',
+        isActive: false,
+      });
+
+      it('should respond 404 to anonymous and other users', async () => {
+        const users = await seedUsers(app, [ANOTHER_USER, INACTIVE_USER]);
+        const id = users[1]._id.toString();
+
+        const anonymous = await request(app.getHttpServer())
+          .get(`/users/${id}`)
+          .expect(404);
+        expect(anonymous.body.message).toBeDefined();
+
+        const token = await loginUser(app, {
+          identifier: ANOTHER_USER.username,
+          password: ANOTHER_USER.password,
+        });
+        await request(app.getHttpServer())
+          .get(`/users/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(404);
+      });
+
+      it('should still be visible to an admin', async () => {
+        const users = await seedUsers(app, [ADMIN_USER, INACTIVE_USER]);
+        const token = await loginUser(app, {
+          identifier: ADMIN_USER.username,
+          password: ADMIN_USER.password,
+        });
+
+        const response = await request(app.getHttpServer())
+          .get(`/users/${users[1]._id.toString()}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(response.body.username).toBe(INACTIVE_USER.username);
+      });
+    });
+
+    it('should respond 404 (not 500) for a malformed id', async () => {
+      await request(app.getHttpServer())
+        .get('/users/not-an-object-id')
+        .expect(404);
+    });
+  });
+
+  describe('PATCH /users/:id', () => {
+    beforeEach(async () => {
+      await clearDatabase(app);
+    });
+
+    it('should return the same summary as /auth/profile', async () => {
+      const users = await seedUsers(app, [REGULAR_USER]);
+      const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
+      await seedRankings(
+        app,
+        [createRankingData({ pokemon: pokemon.map((p) => p._id.toString()) })],
+        users[0]._id.toString(),
+      );
+      const token = await loginUser(app, {
+        identifier: REGULAR_USER.username,
+        password: REGULAR_USER.password,
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/users/${users[0]._id.toString()}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ profilePic: 'https://example.com/new.png' })
+        .expect(200);
+      const profile = await request(app.getHttpServer())
+        .get('/auth/profile')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body.profilePic).toBe('https://example.com/new.png');
+      expect(response.body.rankings[0]).toMatchObject({
+        pokemonCount: 2,
+        image: PIKACHU.image,
+      });
+      expect(response.body).toEqual(profile.body);
+    });
+
+    it('should log the old and new username', async () => {
+      const users = await seedUsers(app, [REGULAR_USER]);
+      const token = await loginUser(app, {
+        identifier: REGULAR_USER.username,
+        password: REGULAR_USER.password,
+      });
+      const logSpy = jest.spyOn(Logger.prototype, 'log');
+
+      try {
+        await request(app.getHttpServer())
+          .patch(`/users/${users[0]._id.toString()}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ username: 'renamed_user' })
+          .expect(200);
+
+        expect(logSpy).toHaveBeenCalledWith(
+          `User updated: ${REGULAR_USER.username} -> renamed_user`,
+        );
+      } finally {
+        logSpy.mockRestore();
+      }
     });
   });
 

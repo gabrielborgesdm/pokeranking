@@ -452,7 +452,7 @@ describe('Rankings (e2e)', () => {
       await clearDatabase(app);
     });
 
-    it('should include full rankings with populated pokemon for public viewers', async () => {
+    it('should return lightweight ranking summaries for public viewers', async () => {
       const users = await seedUsers(app, [REGULAR_USER]);
       const pokemon = await seedPokemon(app, [PIKACHU, CHARIZARD]);
       await seedRankings(
@@ -466,17 +466,16 @@ describe('Rankings (e2e)', () => {
         users[0]._id.toString(),
       );
 
-      // No token: viewing someone else's profile returns PublicUserResponseDto
+      // No token: viewing someone else's profile returns the public summary
       const response = await request(app.getHttpServer())
         .get(`/users/${users[0]._id.toString()}`)
         .expect(200);
 
       expect(response.body.rankings).toHaveLength(1);
       expect(response.body.rankings[0].title).toBe('My Ranking');
-      expect(response.body.rankings[0].pokemon).toHaveLength(2);
-      expect(response.body.rankings[0].pokemon[0]).toHaveProperty('name');
-      expect(response.body.rankings[0].pokemon[0]).toHaveProperty('image');
-      expect(response.body.rankings[0].zones).toEqual(DEFAULT_ZONES);
+      expect(response.body.rankings[0].pokemonCount).toBe(2);
+      expect(response.body.rankings[0].image).toBe(PIKACHU.image);
+      expect(response.body.rankings[0]).not.toHaveProperty('pokemon');
       expect(response.body).not.toHaveProperty('email');
     });
   });

@@ -16,17 +16,6 @@ import { stripUndefined } from '../common/utils/transform.util';
 import { SessionOptions } from '../common/utils/transaction.util';
 import { CacheService } from '../common/services/cache.service';
 import { Ranking } from '../rankings/schemas/ranking.schema';
-import { Pokemon } from '../pokemon/schemas/pokemon.schema';
-
-/** Ranking with populated pokemon (after .populate('pokemon')) */
-type RankingWithPopulatedPokemon = Omit<Ranking, 'pokemon'> & {
-  pokemon: Pokemon[];
-};
-
-/** User with populated rankings and pokemon */
-export type UserWithPopulatedRankings = Omit<User, 'rankings'> & {
-  rankings: RankingWithPopulatedPokemon[];
-};
 
 /** Lightweight ranking summary for profile (only image and count) */
 export interface RankingSummary {
@@ -65,6 +54,7 @@ export class UsersService {
 
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    @InjectModel(Ranking.name) private readonly rankingModel: Model<Ranking>,
     private readonly cacheService: CacheService,
   ) {}
 
@@ -213,24 +203,6 @@ export class UsersService {
     return result;
   }
 
-  async findOne(
-    id: string,
-    options?: SessionOptions,
-  ): Promise<UserWithPopulatedRankings> {
-    const user = await this.userModel
-      .findById(id)
-      .populate<{ rankings: RankingWithPopulatedPokemon[] }>({
-        path: 'rankings',
-        populate: { path: 'pokemon' },
-      })
-      .session(options?.session ?? null)
-      .exec();
-    if (!user) {
-      throw new NotFoundException({ key: TK.USERS.NOT_FOUND, args: { id } });
-    }
-    return user;
-  }
-
   async findOneWithProfile(
     id: string,
     options?: SessionOptions,
@@ -281,6 +253,12 @@ export class UsersService {
 
     const pipeline = [
       { $match: { _id: new Types.ObjectId(id) } },
+      // Aggregation bypasses Mongoose defaults; documents without the field count as 0
+      {
+        $addFields: {
+          rankedPokemonCount: { $ifNull: ['$rankedPokemonCount', 0] },
+        },
+      },
       // Lookup rankings with only necessary fields
       {
         $lookup: {
@@ -437,16 +415,13 @@ export class UsersService {
     if (updateUserDto.password) {
       updateUserDto.password = await this.hashPassword(updateUserDto.password);
     }
+    const previousUsername = user.username;
     // Apply updates, ignoring undefined fields
     Object.assign(user, stripUndefined(updateUserDto));
     const saved = await user.save({ session: options?.session });
 
-    const differentUsername =
-      updateUserDto.username && updateUserDto.username !== user.username;
-    if (differentUsername) {
-      this.logger.log(
-        `User updated: ${user.username} -> ${updateUserDto.username}`,
-      );
+    if (saved.username !== previousUsername) {
+      this.logger.log(`User updated: ${previousUsername} -> ${saved.username}`);
     } else {
       this.logger.log(`User updated: ${saved.username}`);
     }
@@ -471,29 +446,42 @@ export class UsersService {
   }
 
   /**
-   * Updates the rankedPokemonCount for a user based on their rankings.
-   * Only updates if the value has changed.
-   * @param user - The user with populated rankings
+   * Recomputes the user's rankedPokemonCount from their rankings and stores it
+   * when it changed. Only sizes are summed; no pokemon documents are loaded.
    */
-  async updateRankedPokemonCount(
-    user: UserWithPopulatedRankings,
+  async recalculateRankedPokemonCount(
+    userId: string,
+    options?: SessionOptions,
   ): Promise<void> {
-    const totalCount = user.rankings.reduce(
-      (sum, r) => sum + r.pokemon.length,
-      0,
-    );
+    const objectId = new Types.ObjectId(userId);
+    const [result] = await this.rankingModel
+      .aggregate<{ total: number }>([
+        { $match: { user: objectId } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: { $size: { $ifNull: ['$pokemon', []] } } },
+          },
+        },
+      ])
+      .session(options?.session ?? null)
+      .exec();
+    const totalCount = result?.total ?? 0;
 
-    // Only update if the value has changed
-    if (user.rankedPokemonCount === totalCount) {
+    // Only write (and bust the cache) when the value actually changed
+    const updated = await this.userModel
+      .findOneAndUpdate(
+        { _id: objectId, rankedPokemonCount: { $ne: totalCount } },
+        { rankedPokemonCount: totalCount },
+        { session: options?.session },
+      )
+      .exec();
+    if (!updated) {
       return;
     }
 
-    await this.userModel.findByIdAndUpdate(user._id, {
-      rankedPokemonCount: totalCount,
-    });
-
     this.logger.debug(
-      `Updated ranked pokemon count for ${user.username}: ${totalCount}`,
+      `Updated ranked pokemon count for ${updated.username}: ${totalCount}`,
     );
 
     await this.invalidateUsersListCache();

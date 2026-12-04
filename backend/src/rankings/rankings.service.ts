@@ -108,8 +108,7 @@ export class RankingsService {
     );
 
     // Update user's rankedPokemonCount
-    const fullUser = await this.usersService.findOne(userId);
-    await this.usersService.updateRankedPokemonCount(fullUser);
+    await this.usersService.recalculateRankedPokemonCount(userId);
 
     this.logger.log(
       `Ranking created: "${savedRanking.title}" with ${savedRanking.pokemon.length} Pokemon`,
@@ -189,8 +188,7 @@ export class RankingsService {
 
     // Update user's rankedPokemonCount if pokemon count changed
     if (pokemonCountChanged) {
-      const user = await this.usersService.findOne(userId);
-      await this.usersService.updateRankedPokemonCount(user);
+      await this.usersService.recalculateRankedPokemonCount(userId);
     }
 
     this.logger.log(`Ranking updated: "${savedRanking.title}"`);
@@ -313,8 +311,7 @@ export class RankingsService {
     );
 
     // Update user's rankedPokemonCount
-    const user = await this.usersService.findOne(userId);
-    await this.usersService.updateRankedPokemonCount(user);
+    await this.usersService.recalculateRankedPokemonCount(userId);
 
     // Invalidate rankings list cache
     const cachedList = await this.cacheService.get<{
