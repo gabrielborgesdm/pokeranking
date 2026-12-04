@@ -26,3 +26,12 @@ export function renderWithProviders(
   );
   return { queryClient, ...render(ui, { ...options, wrapper: Wrapper }) };
 }
+
+/** Wrapper for `renderHook` when the hook needs a QueryClient. */
+export function createQueryWrapper(queryClient = createTestQueryClient()) {
+  return function QueryWrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+  };
+}

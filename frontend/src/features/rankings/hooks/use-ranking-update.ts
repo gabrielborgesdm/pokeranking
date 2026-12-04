@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useRankingsControllerUpdate,
@@ -109,70 +109,54 @@ export function useRankingUpdate({
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const { trackRankingUpdate } = useAnalytics();
 
-  // Track initial pokemon IDs for dirty checking
-  const initialPokemonIdsRef = useRef<string[]>(
-    initialPokemon.map((p) => p._id)
-  );
+  const initialIds = initialPokemon.map((p) => p._id);
+  const allPokemonReady = allPokemon.length > 0;
+  // Changes whenever the inputs that decide the draft/baseline change
+  const syncKey = `${rankingId}|${allPokemonReady}|${initialIds.join(",")}`;
 
-  // Initialize state from localStorage or initial data
-  const [draftPokemon, setDraftPokemon] = useState<PokemonResponseDto[]>(() => {
-    // Try to restore draft from localStorage
-    const storedDraft = loadDraft(rankingId);
-    if (storedDraft && allPokemon.length > 0) {
-      const resolved = resolvePokemonIds(storedDraft.pokemonIds, allPokemon);
-      if (resolved) {
-        return resolved;
-      }
-      // Draft invalid, clear it
-      clearDraftFromStorage(rankingId);
-    }
-    return initialPokemon;
-  });
-
-  const [hasDraft, setHasDraft] = useState<boolean>(() => {
-    return loadDraft(rankingId) !== null;
-  });
-
+  // The last saved pokemon IDs. Kept in state (not a ref) so isDirty reacts
+  // as soon as a save succeeds, without waiting for a refetch.
+  const [savedIds, setSavedIds] = useState<string[]>(initialIds);
+  const [draftPokemon, setDraftPokemon] =
+    useState<PokemonResponseDto[]>(initialPokemon);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [syncedKey, setSyncedKey] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Sync with initialPokemon when it changes and there's no draft
-  useEffect(() => {
-    // Wait for allPokemon to be loaded before making any decisions
-    if (allPokemon.length === 0) return;
+  // Restore a stored draft, or follow the server data, whenever the inputs
+  // change. Done during render ("adjust state while rendering") instead of in
+  // an effect, so there is no extra commit with stale state.
+  if (syncedKey !== syncKey) {
+    setSyncedKey(syncKey);
 
-    const storedDraft = loadDraft(rankingId);
-    if (storedDraft) {
-      // There's a draft, try to resolve it
-      const resolved = resolvePokemonIds(storedDraft.pokemonIds, allPokemon);
+    // Wait for allPokemon before deciding anything: draft IDs can't be resolved yet
+    if (allPokemonReady) {
+      const storedDraft = loadDraft(rankingId);
+      const resolved = storedDraft
+        ? resolvePokemonIds(storedDraft.pokemonIds, allPokemon)
+        : null;
+
       if (resolved) {
         setDraftPokemon(resolved);
         setHasDraft(true);
-        // Keep initial ref as the baseline for dirty checking
-        if (initialPokemonIdsRef.current.length === 0 || initialPokemon.length > 0) {
-          initialPokemonIdsRef.current = initialPokemon.map((p) => p._id);
+        setSavedIds(initialIds);
+      } else {
+        if (storedDraft) {
+          // Draft references pokemon that no longer exist (idempotent)
+          clearDraftFromStorage(rankingId);
         }
-        return;
+        if (initialPokemon.length > 0) {
+          setDraftPokemon(initialPokemon);
+          setHasDraft(false);
+          setSavedIds(initialIds);
+        }
       }
-      // Draft invalid, clear it
-      clearDraftFromStorage(rankingId);
     }
+  }
 
-    // No valid draft, sync with initial pokemon
-    if (initialPokemon.length > 0) {
-      setDraftPokemon(initialPokemon);
-      setHasDraft(false);
-      initialPokemonIdsRef.current = initialPokemon.map((p) => p._id);
-    }
-  }, [allPokemon, rankingId, initialPokemon]);
-
-  // Calculate isDirty
-  const isDirty = useMemo(() => {
-    const currentIds = draftPokemon.map((p) => p._id);
-    const initialIds = initialPokemonIdsRef.current;
-
-    if (currentIds.length !== initialIds.length) return true;
-    return currentIds.some((id, index) => id !== initialIds[index]);
-  }, [draftPokemon]);
+  const isDirty =
+    draftPokemon.length !== savedIds.length ||
+    draftPokemon.some((p, index) => p._id !== savedIds[index]);
 
   // Mutation for saving to server
   const { mutateAsync: updateRanking } = useRankingsControllerUpdate();
@@ -221,8 +205,8 @@ export function useRankingUpdate({
       clearDraftFromStorage(rankingId);
       setHasDraft(false);
 
-      // Update the initial reference to current state
-      initialPokemonIdsRef.current = pokemonIds;
+      // The saved state is now what we just sent
+      setSavedIds(pokemonIds);
 
       // Invalidate queries to refetch fresh data
       queryClient.invalidateQueries({
@@ -252,13 +236,13 @@ export function useRankingUpdate({
 
     // Reset to initial pokemon
     const pokemonMap = new Map(allPokemon.map((p) => [p._id, p]));
-    const restoredPokemon = initialPokemonIdsRef.current
+    const restoredPokemon = savedIds
       .map((id) => pokemonMap.get(id))
       .filter((p): p is PokemonResponseDto => p !== undefined);
 
     setDraftPokemon(restoredPokemon.length > 0 ? restoredPokemon : initialPokemon);
     setHasDraft(false);
-  }, [rankingId, allPokemon, initialPokemon]);
+  }, [rankingId, allPokemon, initialPokemon, savedIds]);
 
   return {
     draftPokemon,

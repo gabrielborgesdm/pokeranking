@@ -1,119 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
+import { useInstallPrompt } from "@/hooks/use-install-prompt";
 
 export function PWAInstallPrompt() {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const { visible, isIOS, install, dismiss } = useInstallPrompt({
+    dismissedKey: "pwa-prompt-dismissed",
+    attemptedKey: "pwa-install-attempted",
+    showOnIOS: true,
+    // The Pokedex route has its own PWA and prompt
+    enabled: !pathname?.startsWith("/pokedex"),
+  });
 
-  useEffect(() => {
-    // Check if already installed
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    setIsStandalone(standalone);
-
-    // Detect iOS
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    setIsIOS(ios);
-
-    // Detect mobile device
-    const mobile =
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-        navigator.userAgent
-      ) || window.matchMedia("(max-width: 768px)").matches;
-    setIsMobile(mobile);
-
-    // Exit early if not on mobile
-    if (!mobile) return;
-
-    // Check localStorage - never show again if dismissed
-    const promptDismissed = localStorage.getItem("pwa-prompt-dismissed");
-    if (promptDismissed) return;
-
-    // Android: Listen for beforeinstallprompt
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      // Double-check dismissal in case localStorage changed
-      if (localStorage.getItem("pwa-prompt-dismissed")) return;
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      // Show prompt with a delay
-      setTimeout(() => {
-        if (!localStorage.getItem("pwa-prompt-dismissed")) {
-          setShowPrompt(true);
-        }
-      }, 2000);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    // iOS: Show manual instructions
-    if (ios && !standalone) {
-      setTimeout(() => {
-        if (!localStorage.getItem("pwa-prompt-dismissed")) {
-          setShowPrompt(true);
-        }
-      }, 2000);
-    }
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt
-      );
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-
-    if (outcome === "accepted") {
-      localStorage.setItem("pwa-install-attempted", new Date().toISOString());
-    }
-
-    setDeferredPrompt(null);
-    setShowPrompt(false);
-  };
-
-  const handleDismiss = () => {
-    setShowPrompt(false);
-    localStorage.setItem("pwa-prompt-dismissed", new Date().toISOString());
-  };
-
-  // Don't show on Pokedex route (has its own PWA)
-  if (pathname?.startsWith("/pokedex")) return null;
-
-  // Don't show if not on mobile
-  if (!isMobile) return null;
-
-  // Don't show if already installed
-  if (isStandalone) return null;
-
-  // Don't show if dismissed (check on every render)
-  if (typeof window !== "undefined" && localStorage.getItem("pwa-prompt-dismissed")) return null;
-
-  // Don't show if prompt state is false
-  if (!showPrompt) return null;
+  if (!visible) return null;
 
   return (
     <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 p-4 shadow-lg border border-border bg-card rounded-lg">
       <button
-        onClick={handleDismiss}
+        onClick={dismiss}
         className="absolute top-2 right-2 text-muted-foreground hover:text-foreground transition-colors"
         aria-label={t("pwa.dismiss")}
       >
@@ -146,7 +54,7 @@ export function PWAInstallPrompt() {
                 {t("pwa.description")}
               </p>
               <button
-                onClick={handleInstallClick}
+                onClick={install}
                 className="w-full px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
               >
                 {t("pwa.installButton")}

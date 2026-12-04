@@ -16,7 +16,6 @@ export { ThemePicker } from "./components/theme-picker";
 
 // Hooks
 export { useDeleteRanking } from "./hooks/use-delete-ranking";
-export { useRanking } from "./hooks/use-ranking";
 export { useRankingEditData } from "./hooks/use-ranking-edit-data";
 export { useRankingForm, type RankingFormData } from "./hooks/use-ranking-form";
 export { useRankingLike } from "./hooks/use-ranking-like";

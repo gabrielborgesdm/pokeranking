@@ -1,109 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X, BookOpen } from "lucide-react";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
+import { useInstallPrompt } from "@/hooks/use-install-prompt";
 
 export function PokedexInstallPrompt() {
   const { t } = useTranslation();
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const { visible, isIOS, install, dismiss } = useInstallPrompt({
+    dismissedKey: "pokedex-pwa-prompt-dismissed",
+    attemptedKey: "pokedex-pwa-install-attempted",
+    showOnIOS: false,
+  });
 
-  useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    setIsStandalone(standalone);
-
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    setIsIOS(ios);
-
-    const mobile =
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-        navigator.userAgent
-      ) || window.matchMedia("(max-width: 768px)").matches;
-    setIsMobile(mobile);
-
-    if (!mobile) return;
-
-    const promptDismissed = localStorage.getItem("pokedex-pwa-prompt-dismissed");
-    if (promptDismissed) return;
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      if (localStorage.getItem("pokedex-pwa-prompt-dismissed")) return;
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setTimeout(() => {
-        if (!localStorage.getItem("pokedex-pwa-prompt-dismissed")) {
-          setShowPrompt(true);
-        }
-      }, 2000);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    if (ios && !standalone) {
-      setTimeout(() => {
-        if (!localStorage.getItem("pokedex-pwa-prompt-dismissed")) {
-          setShowPrompt(true);
-        }
-      }, 2000);
-    }
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt
-      );
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) return;
-
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-
-    if (outcome === "accepted") {
-      localStorage.setItem(
-        "pokedex-pwa-install-attempted",
-        new Date().toISOString()
-      );
-    }
-
-    setDeferredPrompt(null);
-    setShowPrompt(false);
-  };
-
-  const handleDismiss = () => {
-    setShowPrompt(false);
-    localStorage.setItem(
-      "pokedex-pwa-prompt-dismissed",
-      new Date().toISOString()
-    );
-  };
-
-  if (!isMobile) return null;
-  if (isIOS) return null;
-  if (isStandalone) return null;
-  if (
-    typeof window !== "undefined" &&
-    localStorage.getItem("pokedex-pwa-prompt-dismissed")
-  )
-    return null;
-  if (!showPrompt) return null;
+  if (!visible) return null;
 
   return (
     <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 p-4 shadow-lg border border-red-500/30 bg-card rounded-lg">
       <button
-        onClick={handleDismiss}
+        onClick={dismiss}
         className="absolute top-2 right-2 text-muted-foreground hover:text-foreground transition-colors"
         aria-label={t("pwa.dismiss")}
       >
@@ -159,7 +73,7 @@ export function PokedexInstallPrompt() {
                 </li>
               </ul>
               <button
-                onClick={handleInstallClick}
+                onClick={install}
                 className="w-full px-4 py-2 bg-red-500 text-white rounded-md text-sm font-medium hover:bg-red-600 transition-colors"
               >
                 {t("pwa.installButton")}
