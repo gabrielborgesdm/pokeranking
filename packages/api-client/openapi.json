@@ -414,7 +414,7 @@
         ],
         "responses": {
           "200": {
-            "description": "User retrieved successfully",
+            "description": "User retrieved successfully. Self and admins get the full profile; everyone else gets a subset of it (id, username, profilePic, rankedPokemonCount, rankings).",
             "content": {
               "application/json": {
                 "schema": {

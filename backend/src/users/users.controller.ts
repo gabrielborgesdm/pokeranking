@@ -78,13 +78,8 @@ export class UsersController {
   @ApiResponse({
     status: 200,
     description:
-      'User retrieved successfully. Self and admins get the full profile; everyone else gets the public profile.',
+      'User retrieved successfully. Self and admins get the full profile; everyone else gets a subset of it (id, username, profilePic, rankedPokemonCount, rankings).',
     type: UserResponseDto,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Public profile (anyone other than the user or an admin)',
-    type: PublicUserProfileResponseDto,
   })
   @ApiResponse({ status: 404, description: 'User not found' })
   async findOne(
