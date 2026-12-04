@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import type { PokemonResponseDto } from "@pokeranking/api-client";
 import { ArrowLeft, Check, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export default function AccountPage() {
@@ -36,39 +36,32 @@ export default function AccountPage() {
   const { form, error, success, isLoading, isLoadingUser, userData, onSubmit } =
     useAccountForm();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedPokemon, setSelectedPokemon] =
-    useState<PokemonResponseDto | null>(null);
-
-  // Sync selected Pokemon with form value
-  useEffect(() => {
-    if (selectedPokemon) {
-      form.setValue("profilePic", selectedPokemon.image, {
-        shouldValidate: true,
-      });
-    }
-  }, [selectedPokemon, form]);
-
-  // Initialize selectedPokemon from user data
-  useEffect(() => {
-    if (userData?.profilePic) {
-      // Create a minimal Pokemon object for the avatar display
-      setSelectedPokemon({
-        _id: "",
-        name: "",
-        image: userData.profilePic,
-        types: [],
-        createdAt: "",
-        updatedAt: "",
-      });
-    }
-  }, [userData]);
+  // Pokemon picked in this session; until then, show the saved profile picture
+  const [pickedPokemon, setPickedPokemon] = useState<PokemonResponseDto | null>(
+    null
+  );
+  const savedProfilePic = userData?.profilePic;
+  const selectedPokemon = useMemo<PokemonResponseDto | null>(() => {
+    if (pickedPokemon) return pickedPokemon;
+    if (!savedProfilePic) return null;
+    // Minimal Pokemon object, enough for the avatar display
+    return {
+      _id: "",
+      name: "",
+      image: savedProfilePic,
+      types: [],
+      createdAt: "",
+      updatedAt: "",
+    };
+  }, [pickedPokemon, savedProfilePic]);
 
   const handleAvatarClick = () => {
     setIsDialogOpen(true);
   };
 
   const handlePokemonSelect = (pokemon: PokemonResponseDto) => {
-    setSelectedPokemon(pokemon);
+    setPickedPokemon(pokemon);
+    form.setValue("profilePic", pokemon.image, { shouldValidate: true });
   };
 
   const hasProfilePicError =

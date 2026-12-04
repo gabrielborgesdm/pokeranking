@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, useTransition, useEffect } from "react";
+import { memo, useState, useTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, Trash2, X, Save, ArrowLeft } from "lucide-react";
 import {
@@ -26,6 +26,7 @@ import { PokemonDropzone, DraggablePokemonGallery } from "@/features/pokemon-pic
 import { PickerHeaderFilters } from "@/features/pokemon-picker/components/picker-header-filters";
 import { MobileFilterDialog } from "@/features/pokemon-picker/components/mobile/mobile-filter-dialog";
 import { useAllPokemon } from "@/features/pokemon-picker/hooks/use-all-pokemon";
+import { useDebouncedSearchInput } from "../../hooks/use-debounced-search-input";
 import {
   MobileRankingTabBar,
   MOBILE_TAB_BAR_HEIGHT,
@@ -76,7 +77,6 @@ export const MobileRankingEditing = memo(function MobileRankingEditing({
   const [isPending, startTransition] = useTransition();
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [searchInputValue, setSearchInputValue] = useState("");
 
   // Wrap tab changes in transition to keep UI responsive
   const handleTabChange = (tab: MobileRankingTab) => {
@@ -108,20 +108,12 @@ export const MobileRankingEditing = memo(function MobileRankingEditing({
     handleOrderChange,
   } = useAllPokemon();
 
-  // Debounce search input and sync with filter state
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (searchInputValue !== search) {
-        handleSearchChange(searchInputValue);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInputValue, search, handleSearchChange]);
-
-  // Sync local state when external search changes
-  useEffect(() => {
-    setSearchInputValue(search);
-  }, [search]);
+  // Local input text: debounced into the filter state, and replaced when the
+  // filter's search changes from elsewhere
+  const [searchInputValue, setSearchInputValue] = useDebouncedSearchInput(
+    search,
+    handleSearchChange
+  );
 
   // Compute filter state values
   const activeFilterCount = [

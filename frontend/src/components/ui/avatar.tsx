@@ -38,11 +38,11 @@ const AvatarImage = React.memo(function AvatarImage({
   fallback = DEFAULT_POKEMON_IMAGE,
   sizes = "64px",
 }: AvatarImageProps) {
-  const [imgSrc, setImgSrc] = React.useState(() => normalizePokemonImageSrc(src))
-
-  React.useEffect(() => {
-    setImgSrc(normalizePokemonImageSrc(src))
-  }, [src])
+  const normalizedSrc = normalizePokemonImageSrc(src)
+  // The source that failed to load. Comparing against the current source means
+  // a new `src` clears the error without any effect or reset.
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
+  const imgSrc = failedSrc === normalizedSrc ? fallback : normalizedSrc
 
   return (
     <Image
@@ -52,7 +52,7 @@ const AvatarImage = React.memo(function AvatarImage({
       fill
       sizes={sizes}
       className={cn("aspect-square object-contain p-2", className)}
-      onError={() => setImgSrc(fallback)}
+      onError={() => setFailedSrc(normalizedSrc)}
     />
   )
 })

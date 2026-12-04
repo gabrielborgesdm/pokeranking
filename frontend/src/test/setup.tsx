@@ -16,6 +16,21 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => navigationMock.searchParams,
 }));
 
+// next/image needs the Next runtime config; a plain <img> is enough for unit tests
+vi.mock("next/image", () => ({
+  default: ({
+    src,
+    alt,
+    onError,
+    className,
+  }: {
+    src: string;
+    alt: string;
+    onError?: () => void;
+    className?: string;
+  }) => <img src={src} alt={alt} onError={onError} className={className} />,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => key,

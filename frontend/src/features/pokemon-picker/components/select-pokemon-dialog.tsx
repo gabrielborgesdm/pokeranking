@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -43,17 +43,22 @@ export function SelectPokemonDialog({
   const { t } = useTranslation();
 
   // Local state for temporary selection (not committed until "Select" is clicked)
-  const [tempSelectedPokemon, setTempSelectedPokemon] = useState<PokemonResponseDto | null>(null);
+  const [tempSelectedPokemon, setTempSelectedPokemon] =
+    useState<PokemonResponseDto | null>(selectedPokemon);
+  const [synced, setSynced] = useState({ open, selectedPokemon });
 
   // Handle browser back button
   useBackButtonDialog(open, () => onOpenChange(false));
 
-  // Sync temporary selection with external selection when dialog opens
-  useEffect(() => {
+  // Re-sync the temporary selection with the external one whenever the dialog
+  // opens or the external selection changes while it is open. Done while
+  // rendering ("adjust state on prop change") rather than in an effect.
+  if (synced.open !== open || synced.selectedPokemon !== selectedPokemon) {
+    setSynced({ open, selectedPokemon });
     if (open) {
       setTempSelectedPokemon(selectedPokemon);
     }
-  }, [open, selectedPokemon]);
+  }
 
   const handleSelect = () => {
     if (tempSelectedPokemon) {

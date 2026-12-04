@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
+import { useObjectUrl } from "@/hooks/use-object-url";
 import { X, AlertCircle, RotateCcw, ImageIcon, ChevronDown, ChevronUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { PokemonType } from "@pokeranking/shared";
@@ -42,19 +43,15 @@ export function BulkPokemonItem({
 }: BulkPokemonItemProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [imageError, setImageError] = useState(false);
+  // Only preview the local file until it is uploaded (or failed)
+  const previewUrl = useObjectUrl(
+    !item.error && !item.imageUrl ? item.file : null
+  );
+  // The preview URL that failed to load; a new file means a new URL, so the
+  // error resets by itself.
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
+  const imageError = previewUrl !== null && failedPreviewUrl === previewUrl;
   const [isExpanded, setIsExpanded] = useState(false);
-
-  // Create blob URL for preview
-  useEffect(() => {
-    if (!item.error && !item.imageUrl) {
-      const url = URL.createObjectURL(item.file);
-      setPreviewUrl(url);
-      setImageError(false);
-      return () => URL.revokeObjectURL(url);
-    }
-  }, [item.file, item.error, item.imageUrl]);
 
   useEffect(() => {
     if (shouldScrollTo && ref.current) {
@@ -66,8 +63,8 @@ export function BulkPokemonItem({
     onTypesChange(item.types.filter((t) => t !== type));
   };
 
-  const handleImageError = () => {
-    setImageError(true);
+  const handlePreviewError = () => {
+    setFailedPreviewUrl(previewUrl);
   };
 
   // Determine the gradient class based on displayType or first type
@@ -124,7 +121,6 @@ export function BulkPokemonItem({
               src={item.imageUrl}
               alt={item.name}
               className="w-full h-full object-cover"
-              onError={handleImageError}
             />
           )}
           {showPreview && (
@@ -132,7 +128,7 @@ export function BulkPokemonItem({
               src={previewUrl}
               alt={item.name}
               className="w-full h-full object-cover"
-              onError={handleImageError}
+              onError={handlePreviewError}
             />
           )}
           {showPlaceholder && (

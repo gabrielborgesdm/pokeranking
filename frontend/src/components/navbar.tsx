@@ -20,6 +20,7 @@ import { useSignOut } from "@/features/auth";
 import { useIsAdmin } from "@/features/users";
 import { useAnalytics } from "@/hooks/use-analytics";
 import { useBackButtonDialog } from "@/hooks/use-back-button-dialog";
+import { useCloseOnRouteChange } from "@/hooks/use-close-on-route-change";
 import { useIsOffline } from "@/hooks/use-is-offline";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -346,7 +347,8 @@ export function Navbar() {
   const isAuthenticated = status === "authenticated";
   const isAdmin = useIsAdmin();
   const signOut = useSignOut();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Closes itself whenever the route changes
+  const [mobileMenuOpen, setMobileMenuOpen] = useCloseOnRouteChange(pathname);
   const { trackThemeToggle } = useAnalytics();
   const isOffline = useIsOffline();
   useBackButtonDialog(mobileMenuOpen, () => setMobileMenuOpen(false));
@@ -360,11 +362,6 @@ export function Navbar() {
     toggleTheme();
     trackThemeToggle(isDark ? "light" : "dark");
   };
-
-  // Close mobile menu on route change
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
 
   // Desktop nav links (without My Rankings - it uses the dropdown)
   const desktopNavLinks: NavLink[] = [
