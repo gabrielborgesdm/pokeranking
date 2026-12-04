@@ -39,10 +39,12 @@ class ResizeObserverStub {
     this.callback = callback;
   }
   observe(target: Element) {
-    // Like real browsers, report the initial size on observe
-    this.callback(
-      [{ target, contentRect: target.getBoundingClientRect() } as ResizeObserverEntry],
-      this as unknown as ResizeObserver
+    // Like real browsers, report the initial size asynchronously after observe
+    queueMicrotask(() =>
+      this.callback(
+        [{ target, contentRect: target.getBoundingClientRect() } as ResizeObserverEntry],
+        this as unknown as ResizeObserver
+      )
     );
   }
   unobserve() {}
