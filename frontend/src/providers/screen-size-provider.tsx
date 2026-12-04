@@ -2,10 +2,11 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
-  useState,
   useMemo,
+  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -21,6 +22,8 @@ const MEDIUM_SCREEN_BREAKPOINT = 1536;
 const RESIZE_DEBOUNCE_DELAY = 100;
 
 interface ScreenSizeContextValue {
+  /** Current viewport width in px */
+  width: number;
   /** True when viewport width < 872px */
   isSmall: boolean;
 
@@ -35,15 +38,19 @@ const ScreenSizeContext = createContext<ScreenSizeContextValue | undefined>(
   undefined
 );
 
+const getWidth = (): number | undefined => window.innerWidth;
+const getServerWidth = (): number | undefined => undefined;
+
 export function ScreenSizeProvider({ children }: { children: ReactNode }) {
-  const [width, setWidth] = useState<number | undefined>(undefined);
   const [isResizing, setIsResizing] = useState(false);
 
-  useEffect(() => {
-    let resizeTimeout: ReturnType<typeof setTimeout>;
+  // One `resize` listener drives both the width store and the debounced
+  // isResizing flag; state is only set from the listener/timer callbacks.
+  const subscribe = useCallback((onWidthChange: () => void) => {
+    let resizeTimeout: ReturnType<typeof setTimeout> | undefined;
 
-    const checkWidth = () => {
-      setWidth(window.innerWidth);
+    const handleResize = () => {
+      onWidthChange();
       setIsResizing(true);
 
       clearTimeout(resizeTimeout);
@@ -52,17 +59,19 @@ export function ScreenSizeProvider({ children }: { children: ReactNode }) {
       }, RESIZE_DEBOUNCE_DELAY);
     };
 
-    setWidth(window.innerWidth);
-    window.addEventListener("resize", checkWidth);
+    window.addEventListener("resize", handleResize);
     return () => {
-      window.removeEventListener("resize", checkWidth);
+      window.removeEventListener("resize", handleResize);
       clearTimeout(resizeTimeout);
     };
   }, []);
 
+  const width = useSyncExternalStore(subscribe, getWidth, getServerWidth);
+
   const value = useMemo(() => {
     if (width === undefined) return undefined;
     return {
+      width,
       isSmall: width < SMALL_SCREEN_BREAKPOINT,
       isMobile: width < MOBILE_BREAKPOINT,
       isMedium: width < MEDIUM_SCREEN_BREAKPOINT,
@@ -70,7 +79,7 @@ export function ScreenSizeProvider({ children }: { children: ReactNode }) {
     };
   }, [width, isResizing]);
 
-  // Don't render children until screen size is determined
+  // Don't render children until screen size is determined (server/hydration)
   if (value === undefined) {
     return null;
   }

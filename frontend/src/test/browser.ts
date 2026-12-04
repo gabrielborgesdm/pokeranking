@@ -23,3 +23,9 @@ export const IOS_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15";
 export const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile";
+
+/** Sets the jsdom viewport width and fires a `resize` event. */
+export function resizeWindowTo(width: number) {
+  window.innerWidth = width;
+  window.dispatchEvent(new Event("resize"));
+}
